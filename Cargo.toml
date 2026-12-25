@@ -28,6 +28,16 @@ url = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 thiserror = "2"
 
+[profile.dev]
+# Keep file and line numbers in backtraces without full variable debug info.
+debug = "line-tables-only"
+# Avoid bundling debug sections into the final binary on Linux.
+split-debuginfo = "unpacked"
+
+[profile.dev.package."*"]
+# Skip debug info for third-party dependencies.
+debug = 0
+
 [profile.dev.package]
 gpui = { opt-level = 2 }
 gpui-base = { opt-level = 2 }
