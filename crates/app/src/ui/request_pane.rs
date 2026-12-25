@@ -12,6 +12,7 @@ use gpui_kit::{
 
 use crate::state::request_tab::{BodyMode, KvTableKind, RequestTabState};
 use crate::ui::kv_editor::render_kv_editor;
+use crate::ui::theme_helpers::{neo_border_color, neo_shadow};
 
 /// Render the Request Pane: Method + URL + Send/Cancel bar and Params / Headers / Body tabs.
 pub fn render_request_pane<V: 'static>(
@@ -49,6 +50,8 @@ pub fn render_request_pane<V: 'static>(
     let secondary_bg = cx.theme().secondary;
     let muted_fg = cx.theme().muted_foreground;
     let danger_color = cx.theme().danger;
+    let neo_border = neo_border_color(cx.theme());
+    let neo_cta_shadow = neo_shadow(cx.theme());
 
     let tab_for_send = tab_entity.clone();
     let tab_for_subtab = tab_entity.clone();
@@ -82,7 +85,13 @@ pub fn render_request_pane<V: 'static>(
                 .py_3()
                 .items_center()
                 .justify_between()
-                .child(div().text_sm().font_semibold().child("Request")),
+                .child(
+                    div()
+                        .text_xs()
+                        .font_semibold()
+                        .text_color(muted_fg)
+                        .child("REQUEST"),
+                ),
         )
         .child(
             // Request bar: Method dropdown + URL input + Send/Cancel button
@@ -116,13 +125,20 @@ pub fn render_request_pane<V: 'static>(
                         })
                         .into_any_element()
                 } else {
-                    Button::new("send-request")
-                        .primary()
-                        .icon(IconName::ArrowRight)
-                        .label("Send")
-                        .on_click(move |_, window: &mut Window, cx: &mut App| {
-                            tab_for_send.update(cx, |tab, cx| tab.send(window, cx));
-                        })
+                    div()
+                        .rounded_none()
+                        .border_1()
+                        .border_color(neo_border)
+                        .shadow(neo_cta_shadow)
+                        .child(
+                            Button::new("send-request")
+                                .primary()
+                                .icon(IconName::ArrowRight)
+                                .label("Send")
+                                .on_click(move |_, window: &mut Window, cx: &mut App| {
+                                    tab_for_send.update(cx, |tab, cx| tab.send(window, cx));
+                                }),
+                        )
                         .into_any_element()
                 }),
         )
@@ -131,8 +147,6 @@ pub fn render_request_pane<V: 'static>(
             div()
                 .w_full()
                 .px_3()
-                .border_b_1()
-                .border_color(border_color)
                 .child(
                     TabBar::new("request-sub-tabs")
                         .underline()
@@ -174,7 +188,7 @@ pub fn render_request_pane<V: 'static>(
                                 .gap_2()
                                 .items_center()
                                 .justify_between()
-                                .bg(secondary_bg.opacity(0.5))
+                                .bg(secondary_bg)
                                 .border_b_1()
                                 .border_color(border_color)
                                 .child(
@@ -219,9 +233,9 @@ pub fn render_request_pane<V: 'static>(
                                     .py_1p5()
                                     .gap_2()
                                     .items_center()
-                                    .bg(danger_color.opacity(0.12))
+                                    .bg(danger_color.opacity(0.14))
                                     .border_b_1()
-                                    .border_color(danger_color.opacity(0.4))
+                                    .border_color(danger_color)
                                     .text_xs()
                                     .text_color(danger_color)
                                     .child(err),

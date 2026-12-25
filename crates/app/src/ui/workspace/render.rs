@@ -22,31 +22,50 @@ impl WorkspaceView {
                 let id = tab.id;
                 let dirty = self.dirty(tab, cx);
                 let title = tab.tab_title(cx);
+                let selected = index == self.active_tab_index;
                 h_flex()
                     .id(SharedString::from(format!("open-{id}")))
                     .w_full()
                     .gap_2()
                     .px_2()
                     .py_2()
-                    .rounded(px(6.))
+                    .rounded_none()
                     .cursor_pointer()
                     .tab_index(0)
                     .focus_visible(|style| style.border_1().border_color(cx.theme().ring))
-                    .when(index == self.active_tab_index, |element| {
-                        element.bg(cx.theme().sidebar_accent)
+                    .when(selected, |element| {
+                        element
+                            .bg(cx.theme().sidebar_accent)
+                            .text_color(cx.theme().sidebar_accent_foreground)
+                            .border_1()
+                            .border_color(neo_border_color(cx.theme()))
                     })
-                    .hover(|style| style.bg(cx.theme().sidebar_accent))
+                    .when(!selected, |element| {
+                        element.hover(|style| style.bg(cx.theme().accent))
+                    })
                     .child(
                         div()
                             .w(px(42.))
                             .text_xs()
                             .font_semibold()
-                            .text_color(method_color(tab.method, cx.theme()))
+                            .text_color(if selected {
+                                cx.theme().sidebar_accent_foreground
+                            } else {
+                                method_color(tab.method, cx.theme())
+                            })
                             .child(tab.method.as_str()),
                     )
                     .child(div().flex_1().min_w_0().truncate().text_sm().child(title))
                     .when(dirty, |element| {
-                        element.child(div().text_color(cx.theme().primary).child("•"))
+                        element.child(
+                            div()
+                                .text_color(if selected {
+                                    cx.theme().sidebar_accent_foreground
+                                } else {
+                                    cx.theme().primary
+                                })
+                                .child("•"),
+                        )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(index) = this.tab_index(id, cx) {
@@ -82,12 +101,20 @@ impl WorkspaceView {
                     .py_2()
                     .pr_2()
                     .pl(px(8. + depth as f32 * 12.))
-                    .rounded(px(6.))
+                    .rounded_none()
                     .cursor_pointer()
                     .tab_index(0)
                     .focus_visible(|style| style.border_1().border_color(cx.theme().ring))
-                    .when(selected, |element| element.bg(cx.theme().sidebar_accent))
-                    .hover(|style| style.bg(cx.theme().sidebar_accent))
+                    .when(selected, |element| {
+                        element
+                            .bg(cx.theme().sidebar_accent)
+                            .text_color(cx.theme().sidebar_accent_foreground)
+                            .border_1()
+                            .border_color(neo_border_color(cx.theme()))
+                    })
+                    .when(!selected, |element| {
+                        element.hover(|style| style.bg(cx.theme().accent))
+                    })
                     .child(
                         Icon::new(if collapsed {
                             IconName::ChevronRight
@@ -95,12 +122,20 @@ impl WorkspaceView {
                             IconName::ChevronDown
                         })
                         .with_size(px(13.))
-                        .text_color(cx.theme().muted_foreground),
+                        .text_color(if selected {
+                            cx.theme().sidebar_accent_foreground
+                        } else {
+                            cx.theme().muted_foreground
+                        }),
                     )
                     .child(
                         Icon::new(IconName::Folder)
                             .with_size(px(15.))
-                            .text_color(cx.theme().muted_foreground),
+                            .text_color(if selected {
+                                cx.theme().sidebar_accent_foreground
+                            } else {
+                                cx.theme().muted_foreground
+                            }),
                     )
                     .child(
                         div()
@@ -130,6 +165,7 @@ impl WorkspaceView {
                     .filter(|request| request.folder == id)
                 {
                     let request_id = request.id;
+                    let selected_request = self.selection == Some(Selection::Request(request_id));
                     rows.push(
                         h_flex()
                             .id(SharedString::from(format!("saved-{request_id}")))
@@ -138,21 +174,30 @@ impl WorkspaceView {
                             .pr_2()
                             .pl(px(20. + depth as f32 * 12.))
                             .py_2()
-                            .rounded(px(6.))
+                            .rounded_none()
                             .cursor_pointer()
                             .tab_index(0)
                             .focus_visible(|style| style.border_1().border_color(cx.theme().ring))
-                            .when(
-                                self.selection == Some(Selection::Request(request_id)),
-                                |element| element.bg(cx.theme().sidebar_accent),
-                            )
-                            .hover(|style| style.bg(cx.theme().sidebar_accent))
+                            .when(selected_request, |element| {
+                                element
+                                    .bg(cx.theme().sidebar_accent)
+                                    .text_color(cx.theme().sidebar_accent_foreground)
+                                    .border_1()
+                                    .border_color(neo_border_color(cx.theme()))
+                            })
+                            .when(!selected_request, |element| {
+                                element.hover(|style| style.bg(cx.theme().accent))
+                            })
                             .child(
                                 div()
                                     .w(px(42.))
                                     .text_xs()
                                     .font_semibold()
-                                    .text_color(method_color(request.draft.spec.method, cx.theme()))
+                                    .text_color(if selected_request {
+                                        cx.theme().sidebar_accent_foreground
+                                    } else {
+                                        method_color(request.draft.spec.method, cx.theme())
+                                    })
                                     .child(request.draft.spec.method.as_str()),
                             )
                             .child(
@@ -216,10 +261,25 @@ impl WorkspaceView {
                     v_flex()
                         .gap_2()
                         .p_3()
-                        .rounded(px(8.))
+                        .rounded_none()
+                        .bg(cx.theme().secondary)
                         .border_1()
                         .border_color(cx.theme().border)
-                        .child(div().text_sm().font_medium().child("Your first collection"))
+                        .child(
+                            div()
+                                .size(px(32.))
+                                .rounded_none()
+                                .border_1()
+                                .border_color(neo_border_color(cx.theme()))
+                                .bg(cx.theme().primary)
+                                .text_color(cx.theme().primary_foreground)
+                                .shadow(neo_shadow(cx.theme()))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(Icon::new(IconName::Folder).with_size(px(16.))),
+                        )
+                        .child(div().text_sm().font_semibold().child("Your first collection"))
                         .child(
                             div()
                                 .text_xs()
@@ -386,7 +446,9 @@ impl WorkspaceView {
                     .gap_1()
                     .px_2()
                     .py_2()
-                    .rounded(px(6.))
+                    .rounded_none()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
                     .child(details)
                     .child(delete)
             })
@@ -507,7 +569,7 @@ impl WorkspaceView {
             .h_full()
             .bg(cx.theme().sidebar)
             .border_r_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.theme().sidebar_border)
             .p_3()
             .gap_3()
             .child(
@@ -629,7 +691,7 @@ impl WorkspaceView {
                     .child(h_flex().gap_1().children(palette.into_iter().map(|color| {
                         div()
                             .size(px(17.))
-                            .rounded(px(5.))
+                            .rounded_none()
                             .border_1()
                             .border_color(cx.theme().border)
                             .bg(color)
@@ -706,11 +768,11 @@ impl WorkspaceView {
             .unwrap_or_else(|| "Unavailable".into());
         div().id("settings-view").size_full().overflow_y_scroll().child(v_flex().w_full().max_w(px(750.)).mx_auto().p_6().gap_5()
             .child(h_flex().items_center().justify_between().child(div().text_lg().font_semibold().child("Settings")).child(Button::new("exit-settings").ghost().small().label("Back to workspace").on_click(cx.listener(|this, _, window, cx| { this.cancel_theme(window, cx); this.settings_open = false; cx.notify(); }))))
-            .child(v_flex().gap_3().p_4().rounded(px(9.)).border_1().border_color(cx.theme().border)
+            .child(v_flex().gap_3().p_4().rounded_none().bg(cx.theme().secondary).border_1().border_color(cx.theme().border)
                 .child(div().font_semibold().child("Appearance"))
                 .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Preview a theme, then apply it to remember your choice."))
                 .child(self.render_theme_choices(true, cx)))
-            .child(v_flex().gap_3().p_4().rounded(px(9.)).border_1().border_color(cx.theme().border)
+            .child(v_flex().gap_3().p_4().rounded_none().bg(cx.theme().secondary).border_1().border_color(cx.theme().border)
                 .child(div().font_semibold().child("History retention"))
                 .child(div().text_sm().text_color(cx.theme().muted_foreground).child("History contains full requests and responses on this device, including any credentials you send."))
                 .child(h_flex().gap_2().items_center().child(div().w(px(100.)).child(Input::new(&self.retention_input).small()))
@@ -719,7 +781,7 @@ impl WorkspaceView {
                     })))
                     .child(Button::new("retain-forever").small().label("Keep indefinitely").when(self.preferences.retention_days.is_none(), |b| b.primary()).when(self.preferences.retention_days.is_some(), |b| b.outline()).on_click(cx.listener(|this, _, _, cx| this.set_retention(None, cx)))))
                 .child(div().text_xs().text_color(cx.theme().muted_foreground).child(match self.preferences.retention_days { Some(days) => format!("Current retention: {days} days"), None => "Current retention: indefinite".into() })))
-            .child(v_flex().gap_3().p_4().rounded(px(9.)).border_1().border_color(cx.theme().border)
+            .child(v_flex().gap_3().p_4().rounded_none().bg(cx.theme().secondary).border_1().border_color(cx.theme().border)
                 .child(div().font_semibold().child("Local storage"))
                 .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Collections file"))
                 .child(div().text_sm().child(path))
@@ -990,9 +1052,12 @@ impl Render for WorkspaceView {
                             .child(
                                 div()
                                     .size(px(28.))
-                                    .rounded(px(8.))
+                                    .rounded_none()
+                                    .border_1()
+                                    .border_color(neo_border_color(cx.theme()))
                                     .bg(cx.theme().primary)
                                     .text_color(cx.theme().primary_foreground)
+                                    .shadow(neo_shadow(cx.theme()))
                                     .font_bold()
                                     .flex()
                                     .items_center()
@@ -1014,15 +1079,22 @@ impl Render for WorkspaceView {
                     })
                     .child(div().flex_1())
                     .child(
-                        Button::new("global-new-request")
-                            .primary()
-                            .small()
-                            .icon(IconName::Plus)
-                            .when(!compact_header, |button| button.label("New request"))
-                            .tooltip("New request")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.add_tab(window, cx);
-                            })),
+                        div()
+                            .rounded_none()
+                            .border_1()
+                            .border_color(neo_border_color(cx.theme()))
+                            .shadow(neo_shadow(cx.theme()))
+                            .child(
+                                Button::new("global-new-request")
+                                    .primary()
+                                    .small()
+                                    .icon(IconName::Plus)
+                                    .when(!compact_header, |button| button.label("New request"))
+                                    .tooltip("New request")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.add_tab(window, cx);
+                                    })),
+                            ),
                     )
                     .child(
                         Button::new("toggle-theme")
@@ -1071,7 +1143,9 @@ impl Render for WorkspaceView {
                         .py_1()
                         .gap_2()
                         .items_center()
-                        .bg(cx.theme().warning.opacity(0.12))
+                        .bg(cx.theme().accent)
+                        .border_b_1()
+                        .border_color(cx.theme().border)
                         .child(
                             div()
                                 .flex_1()
@@ -1128,7 +1202,7 @@ impl Render for WorkspaceView {
                                             .child(
                                                 TabBar::new("workspace-tabs")
                                                     .small()
-                                                    .w_full()
+                                                    .size_full()
                                                     .max_width(px(210.))
                                                     .selected_index(self.active_tab_index)
                                                     .on_click(cx.listener(|this, index, _, cx| {

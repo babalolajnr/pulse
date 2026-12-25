@@ -1,6 +1,41 @@
 use gpui_kit::component::Theme;
-use gpui_kit::{Hsla, Rgba};
+use gpui_kit::{BoxShadow, Hsla, Rgba, px};
 use pulse_core::HttpMethod;
+
+/// Offset in pixels for chalkbyte-v2's crisp diagonal hard drop shadow (`2px 2px 0`).
+pub const NEO_SHADOW_OFFSET: f32 = 2.0;
+
+/// Accent-tinted shadow alpha used in dark mode (mirrors `--shadow-neo-tint-strong`).
+const DARK_NEO_SHADOW_ALPHA: f32 = 0.35;
+
+/// Returns the border color for focal neobrutalist controls and icon badges
+/// (`foreground` in light mode, `primary` in dark mode).
+pub fn neo_border_color(theme: &Theme) -> Hsla {
+    if theme.is_dark() {
+        theme.primary
+    } else {
+        theme.foreground
+    }
+}
+
+/// Returns the unblurred diagonal shadow color for focal controls and icon marks
+/// (`foreground` in light mode, tinted `primary` in dark mode).
+pub fn neo_shadow_color(theme: &Theme) -> Hsla {
+    if theme.is_dark() {
+        theme.primary.opacity(DARK_NEO_SHADOW_ALPHA)
+    } else {
+        theme.foreground
+    }
+}
+
+/// Returns a crisp, unblurred `2px 2px 0` hard offset shadow matching chalkbyte-v2.
+pub fn neo_shadow(theme: &Theme) -> Vec<BoxShadow> {
+    vec![BoxShadow::new(
+        px(NEO_SHADOW_OFFSET),
+        px(NEO_SHADOW_OFFSET),
+        neo_shadow_color(theme),
+    )]
+}
 
 /// Method colors follow the theme's base semantic palette.
 pub fn method_color(method: HttpMethod, theme: &Theme) -> Hsla {

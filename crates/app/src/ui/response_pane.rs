@@ -12,7 +12,7 @@ use gpui_kit::{
 use pulse_core::{format_bytes, format_duration};
 
 use crate::state::request_tab::{ExecutionState, RequestTabState};
-use crate::ui::theme_helpers::status_color;
+use crate::ui::theme_helpers::{neo_border_color, neo_shadow, status_color};
 
 /// Render the Response Inspector Pane: status metrics, Pretty/Raw body viewer, and headers table.
 pub fn render_response_pane<V: 'static>(
@@ -43,9 +43,18 @@ pub fn render_response_pane<V: 'static>(
                 .gap_3()
                 .p_6()
                 .child(
-                    Icon::new(IconName::Globe)
-                        .with_size(px(36.))
-                        .text_color(muted_fg.opacity(0.6)),
+                    div()
+                        .size(px(44.))
+                        .rounded_none()
+                        .border_1()
+                        .border_color(neo_border_color(cx.theme()))
+                        .bg(cx.theme().primary)
+                        .text_color(cx.theme().primary_foreground)
+                        .shadow(neo_shadow(cx.theme()))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(Icon::new(IconName::Globe).with_size(px(22.))),
                 )
                 .child(
                     div()
@@ -71,9 +80,18 @@ pub fn render_response_pane<V: 'static>(
                 .gap_3()
                 .p_6()
                 .child(
-                    Icon::new(IconName::LoaderCircle)
-                        .with_size(px(28.))
-                        .text_color(cx.theme().primary),
+                    div()
+                        .size(px(44.))
+                        .rounded_none()
+                        .border_1()
+                        .border_color(neo_border_color(cx.theme()))
+                        .bg(cx.theme().primary)
+                        .text_color(cx.theme().primary_foreground)
+                        .shadow(neo_shadow(cx.theme()))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(Icon::new(IconName::LoaderCircle).with_size(px(22.))),
                 )
                 .child(div().text_sm().font_medium().text_color(fg).child(format!(
                     "Sending request… ({})",
@@ -107,10 +125,10 @@ pub fn render_response_pane<V: 'static>(
                         .w_full()
                         .p_4()
                         .gap_3()
-                        .rounded(cx.theme().radius)
+                        .rounded_none()
                         .border_1()
-                        .border_color(danger_color.opacity(0.45))
-                        .bg(danger_color.opacity(0.08))
+                        .border_color(danger_color)
+                        .bg(danger_color.opacity(0.1))
                         .child(
                             h_flex()
                                 .gap_2()
@@ -174,7 +192,13 @@ pub fn render_response_pane<V: 'static>(
                         .py_3()
                         .items_center()
                         .justify_between()
-                        .child(div().text_sm().font_semibold().child("Response"))
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_semibold()
+                                .text_color(muted_fg)
+                                .child("RESPONSE"),
+                        )
                         .child(
                             h_flex().gap_1().child(
                                 Button::new("export-response")
@@ -218,20 +242,40 @@ pub fn render_response_pane<V: 'static>(
                                     div()
                                         .px_2()
                                         .py_0p5()
-                                        .rounded(cx.theme().radius)
+                                        .rounded_none()
+                                        .border_1()
+                                        .border_color(badge_color)
                                         .bg(badge_color.opacity(0.16))
                                         .text_xs()
                                         .font_semibold()
                                         .text_color(badge_color)
                                         .child(status_label),
                                 )
-                                .child(h_flex().gap_1().text_xs().child(
-                                    div().font_medium().text_color(fg).child(duration_label),
-                                ))
                                 .child(
-                                    h_flex().gap_1().text_xs().child(
-                                        div().font_medium().text_color(fg).child(size_label),
-                                    ),
+                                    div()
+                                        .px_2()
+                                        .py_0p5()
+                                        .rounded_none()
+                                        .border_1()
+                                        .border_color(border_color)
+                                        .bg(secondary_bg)
+                                        .text_xs()
+                                        .font_medium()
+                                        .text_color(fg)
+                                        .child(duration_label),
+                                )
+                                .child(
+                                    div()
+                                        .px_2()
+                                        .py_0p5()
+                                        .rounded_none()
+                                        .border_1()
+                                        .border_color(border_color)
+                                        .bg(secondary_bg)
+                                        .text_xs()
+                                        .font_medium()
+                                        .text_color(fg)
+                                        .child(size_label),
                                 ),
                         )
                         .child(
@@ -260,8 +304,6 @@ pub fn render_response_pane<V: 'static>(
                         .px_3()
                         .items_center()
                         .justify_between()
-                        .border_b_1()
-                        .border_color(border_color)
                         .child(
                             TabBar::new("response-sub-tabs")
                                 .underline()
@@ -320,10 +362,10 @@ pub fn render_response_pane<V: 'static>(
                                         .border_b_1()
                                         .border_color(border_color)
                                         .text_xs()
-                                        .font_medium()
+                                        .font_semibold()
                                         .text_color(muted_fg)
-                                        .child(div().w(px(136.)).flex_shrink_0().child("Header"))
-                                        .child(div().flex_1().child("Value"))
+                                        .child(div().w(px(136.)).flex_shrink_0().child("HEADER"))
+                                        .child(div().flex_1().child("VALUE"))
                                         .child(div().w(px(28.))),
                                 )
                                 .child(
@@ -342,7 +384,7 @@ pub fn render_response_pane<V: 'static>(
                                                     .gap_3()
                                                     .items_center()
                                                     .border_b_1()
-                                                    .border_color(border_color.opacity(0.5))
+                                                    .border_color(border_color)
                                                     .text_xs()
                                                     .child(
                                                         div()

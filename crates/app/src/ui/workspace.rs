@@ -28,7 +28,7 @@ use crate::state::storage::{
 };
 use crate::ui::request_pane::render_request_pane;
 use crate::ui::response_pane::render_response_pane;
-use crate::ui::theme_helpers::method_color;
+use crate::ui::theme_helpers::{method_color, neo_border_color, neo_shadow};
 use crate::ui::themes::{SYSTEM_THEME, ThemeCatalog};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -56,11 +56,11 @@ pub fn render_kv_editor<V: 'static>(
                 .border_b_1()
                 .border_color(border_color)
                 .text_xs()
-                .font_medium()
+                .font_semibold()
                 .text_color(muted_fg)
                 .child(div().w(px(24.)).child("✓"))
-                .child(div().flex_1().child("Key"))
-                .child(div().flex_1().child("Value"))
+                .child(div().flex_1().child("KEY"))
+                .child(div().flex_1().child("VALUE"))
                 .child(div().w(px(28.))),
         )
         .child(
@@ -81,7 +81,7 @@ pub fn render_kv_editor<V: 'static>(
                             .gap_2()
                             .items_center()
                             .border_b_1()
-                            .border_color(border_color.opacity(0.5))
+                            .border_color(border_color)
                             .child(
                                 div().w(px(24.)).flex().justify_center().child(
                                     Checkbox::new((id_prefix, idx))

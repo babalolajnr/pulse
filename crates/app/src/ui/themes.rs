@@ -39,13 +39,26 @@ impl ThemeCatalog {
             ui_font: Theme::global(cx).font_family.to_string(),
             mono_font: Theme::global(cx).mono_font_family.to_string(),
         };
+        // Built-in themes mirror chalkbyte-v2's sharp-cornered neobrutalist palette
+        // (warm stone light canvas / deep obsidian dark canvas, crisp hairline borders).
         for (id, name, dark, colors) in [
             (
                 "pulse-light",
                 "Pulse Light",
                 false,
                 [
-                    "#fbfcfe", "#f0f3f8", "#e5e9f0", "#182235", "#596779", "#4359cb", "#ffffff",
+                    "#e9e8e4", // background (oklch 0.93 0.005 85)
+                    "#f4f3f1", // surface / card (oklch 0.965 0.003 85)
+                    "#e0deda", // sidebar (oklch 0.90 0.006 85)
+                    "#dcdad7", // secondary (oklch 0.89 0.005 85)
+                    "#121212", // border (oklch 0.18 0 0)
+                    "#1b1b1b", // input border (oklch 0.22 0 0)
+                    "#121212", // sidebar border
+                    "#040404", // foreground (oklch 0.11 0 0)
+                    "#484848", // muted foreground (oklch 0.40 0 0)
+                    "#fdd000", // primary: Chalkbyte Gold (oklch 0.87 0.18 93)
+                    "#040404", // on-primary
+                    "#ffe790", // accent (oklch 0.93 0.11 93)
                 ],
             ),
             (
@@ -53,7 +66,18 @@ impl ThemeCatalog {
                 "Pulse Dark",
                 true,
                 [
-                    "#141820", "#1b212c", "#303847", "#e4e9f2", "#9aa8ba", "#8d9eff", "#101521",
+                    "#020202", // background (oklch 0.09 0 0)
+                    "#070707", // surface / card (oklch 0.13 0 0)
+                    "#010101", // sidebar (oklch 0.07 0 0)
+                    "#141414", // secondary (oklch 0.19 0 0)
+                    "#ffffff38", // border (oklch 1 0 0 / 22%)
+                    "#ffffff47", // input border (oklch 1 0 0 / 28%)
+                    "#ffffff2e", // sidebar border (oklch 1 0 0 / 18%)
+                    "#f5f5f5", // foreground (oklch 0.97 0 0)
+                    "#989898", // muted foreground (oklch 0.68 0 0)
+                    "#fdd506", // primary: Chalkbyte Gold (oklch 0.88 0.18 95)
+                    "#020202", // on-primary
+                    "#201a03", // accent (oklch 0.22 0.04 95)
                 ],
             ),
             (
@@ -61,7 +85,18 @@ impl ThemeCatalog {
                 "Dawn",
                 false,
                 [
-                    "#fffaf3", "#f5ece0", "#e7d9cc", "#332b27", "#76675e", "#a94836", "#fffaf3",
+                    "#e9e8e4", // background
+                    "#f4f3f1", // surface / card
+                    "#e0deda", // sidebar
+                    "#dcdad7", // secondary
+                    "#121212", // border
+                    "#1b1b1b", // input border
+                    "#121212", // sidebar border
+                    "#040404", // foreground
+                    "#484848", // muted foreground
+                    "#c74007", // primary: Warm Terracotta (oklch 0.56 0.18 38)
+                    "#ffffff", // on-primary
+                    "#f5dfd4", // accent
                 ],
             ),
             (
@@ -69,63 +104,80 @@ impl ThemeCatalog {
                 "Midnight",
                 true,
                 [
-                    "#101c24", "#172a32", "#2c414a", "#d9ede8", "#94aaa9", "#60c9af", "#102c26",
+                    "#020202", // background
+                    "#070707", // surface / card
+                    "#010101", // sidebar
+                    "#141414", // secondary
+                    "#ffffff38", // border
+                    "#ffffff47", // input border
+                    "#ffffff2e", // sidebar border
+                    "#f5f5f5", // foreground
+                    "#989898", // muted foreground
+                    "#24c27d", // primary: Emerald Green (oklch 0.72 0.16 158)
+                    "#020202", // on-primary
+                    "#0c281c", // accent
                 ],
             ),
         ] {
             let [
                 background,
                 surface,
+                sidebar,
+                secondary,
                 border,
+                input_border,
+                sidebar_border,
                 foreground,
                 muted,
                 primary,
                 on_primary,
+                accent,
             ] = colors;
+            let ring = if dark { primary } else { foreground };
             let mut colors = serde_json::Map::new();
             for (key, value) in [
                 ("background", background),
                 ("foreground", foreground),
                 ("border", border),
-                ("input.border", border),
-                ("ring", primary),
+                ("input.border", input_border),
+                ("ring", ring),
                 ("caret", primary),
                 ("primary.background", primary),
                 ("primary.foreground", on_primary),
                 ("primary.hover.background", primary),
                 ("primary.active.background", primary),
-                ("secondary.background", surface),
+                ("secondary.background", secondary),
                 ("secondary.foreground", foreground),
-                ("secondary.hover.background", border),
-                ("secondary.active.background", border),
-                ("muted.background", surface),
+                ("secondary.hover.background", accent),
+                ("secondary.active.background", accent),
+                ("muted.background", secondary),
                 ("muted.foreground", muted),
-                ("accent.background", surface),
-                ("accent.foreground", foreground),
-                ("sidebar.background", surface),
+                ("accent.background", accent),
+                ("accent.foreground", if dark { primary } else { foreground }),
+                ("sidebar.background", sidebar),
                 ("sidebar.foreground", foreground),
-                ("sidebar.border", border),
-                ("sidebar.accent.background", border),
-                ("sidebar.accent.foreground", foreground),
+                ("sidebar.border", sidebar_border),
+                ("sidebar.accent.background", primary),
+                ("sidebar.accent.foreground", on_primary),
                 ("sidebar.primary.background", primary),
                 ("sidebar.primary.foreground", on_primary),
-                ("tab_bar.background", surface),
-                ("tab_bar.segmented.background", surface),
-                ("tab.background", surface),
+                ("tab_bar.background", sidebar),
+                ("tab_bar.segmented.background", secondary),
+                ("tab.background", sidebar),
                 ("tab.foreground", muted),
                 ("tab.active.background", background),
                 ("tab.active.foreground", foreground),
-                ("table.background", background),
-                ("table.head.background", surface),
-                ("list.background", background),
-                ("list.even.background", surface),
-                ("list.hover.background", surface),
-                ("list.head.background", surface),
-                ("list.active.background", surface),
+                ("table.background", surface),
+                ("table.head.background", secondary),
+                ("list.background", surface),
+                ("list.even.background", background),
+                ("list.hover.background", accent),
+                ("list.head.background", secondary),
+                ("list.active.background", accent),
                 ("list.active.border", primary),
-                ("popover.background", background),
+                ("popover.background", surface),
                 ("popover.foreground", foreground),
-                ("link", primary),
+                ("link", if dark { primary } else { foreground }),
                 ("link.active", primary),
                 ("link.hover", primary),
             ] {
@@ -137,11 +189,12 @@ impl ThemeCatalog {
             );
             let patch = json!({
                 "name": name, "mode": if dark { "dark" } else { "light" },
-                "font.size": 14, "mono_font.size": 13, "radius": 7, "radius.lg": 10,
+                "font.size": 14, "mono_font.size": 13,
+                "radius": 0, "radius.lg": 0, "window.radius": 0, "shadow": false,
                 "colors": colors,
                 "highlight": {
-                    "editor.background": background, "editor.foreground": foreground,
-                    "editor.active_line.background": surface, "editor.line_number": muted,
+                    "editor.background": surface, "editor.foreground": foreground,
+                    "editor.active_line.background": secondary, "editor.line_number": muted,
                     "editor.active_line_number": foreground
                 }
             });
@@ -179,7 +232,7 @@ impl ThemeCatalog {
         let mut value = serde_json::to_value(&self.defaults[usize::from(dark)])?;
         merge(
             &mut value,
-            json!({ "is_default": false, "font.size": 14, "font.family": self.ui_font, "mono_font.size": 13, "mono_font.family": self.mono_font, "radius": 7, "radius.lg": 10, "window.radius": 0, "shadow": true }),
+            json!({ "is_default": false, "font.size": 14, "font.family": self.ui_font, "mono_font.size": 13, "mono_font.family": self.mono_font, "radius": 0, "radius.lg": 0, "window.radius": 0, "shadow": false }),
         );
         merge(&mut value, patch);
         Ok(Rc::new(serde_json::from_value(value)?))

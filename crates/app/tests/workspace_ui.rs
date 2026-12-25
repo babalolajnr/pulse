@@ -316,6 +316,17 @@ fn test_saved_draft_and_response_restore_with_theme(cx: &mut TestAppContext) {
         tab.update(cx, |tab, cx| tab.set_url("https://example.test/changed", window, cx));
         // Theme files must validate before they can change the workspace.
         let mut catalog = ThemeCatalog::new(cx, Some(&directory));
+        for entry in catalog.entries.iter().filter(|entry| entry.source.is_none()) {
+            assert_eq!(entry.config.radius, Some(0), "{} radius", entry.id);
+            assert_eq!(entry.config.radius_lg, Some(0), "{} radius_lg", entry.id);
+            assert_eq!(
+                entry.config.window_radius,
+                Some(0),
+                "{} window_radius",
+                entry.id
+            );
+            assert_eq!(entry.config.shadow, Some(false), "{} shadow", entry.id);
+        }
         let invalid = directory.join("invalid.json");
         std::fs::write(&invalid, r#"{"themes":[{"name":"Broken","mode":"dark","colors":{"background":"not-a-color"}}]}"#).unwrap();
         assert!(catalog.import(&invalid, &directory).is_err());
