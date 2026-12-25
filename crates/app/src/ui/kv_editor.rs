@@ -50,7 +50,7 @@ pub fn render_kv_editor<V: 'static>(
             h_flex()
                 .w_full()
                 .px_3()
-                .py_1p5()
+                .py_2()
                 .gap_2()
                 .bg(header_bg)
                 .border_b_1()
@@ -58,7 +58,7 @@ pub fn render_kv_editor<V: 'static>(
                 .text_xs()
                 .font_medium()
                 .text_color(muted_fg)
-                .child(div().w(px(24.)))
+                .child(div().w(px(24.)).child("✓"))
                 .child(div().flex_1().child("Key"))
                 .child(div().flex_1().child("Value"))
                 .child(div().w(px(28.))),
@@ -77,7 +77,7 @@ pub fn render_kv_editor<V: 'static>(
                         h_flex()
                             .w_full()
                             .px_3()
-                            .py_1p5()
+                            .py_2()
                             .gap_2()
                             .items_center()
                             .border_b_1()
@@ -85,7 +85,7 @@ pub fn render_kv_editor<V: 'static>(
                             .child(
                                 div().w(px(24.)).flex().justify_center().child(
                                     Checkbox::new((id_prefix, idx))
-                                        .checked(enabled)
+                                        .checked(enabled && !is_last_blank)
                                         .disabled(is_last_blank)
                                         .on_change(move |checked, window, cx| {
                                             tab_for_toggle.update(cx, |tab, cx| {

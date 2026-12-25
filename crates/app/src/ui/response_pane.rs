@@ -4,6 +4,7 @@ use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, ClipboardItem, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -30,6 +31,7 @@ pub fn render_response_pane<V: 'static>(
     let active_tab = tab.active_response_tab;
     let pretty_response = tab.pretty_response;
     let copied_notice = tab.copied_notice;
+    let export_notice = tab.export_notice.clone();
 
     match &tab.execution {
         ExecutionState::Idle => {
@@ -149,7 +151,7 @@ pub fn render_response_pane<V: 'static>(
             } else {
                 format!("{status} {}", resp.status_text)
             };
-            let badge_color = status_color(status);
+            let badge_color = status_color(status, cx.theme());
             let duration_label = format_duration(resp.elapsed_ms);
             let size_label = format_bytes(resp.size_bytes);
             let header_count = resp.headers.len();
@@ -159,11 +161,44 @@ pub fn render_response_pane<V: 'static>(
             let tab_for_subtab = tab_entity.clone();
             let tab_for_pretty = tab_entity.clone();
             let tab_for_copy = tab_entity.clone();
+            let tab_for_export = tab_entity.clone();
 
             v_flex()
                 .size_full()
                 .overflow_hidden()
                 .bg(bg)
+                .child(
+                    h_flex()
+                        .w_full()
+                        .px_3()
+                        .py_3()
+                        .items_center()
+                        .justify_between()
+                        .child(div().text_sm().font_semibold().child("Response"))
+                        .child(
+                            h_flex().gap_1().child(
+                                Button::new("export-response")
+                                    .ghost()
+                                    .xsmall()
+                                    .label("Save body…")
+                                    .on_click(move |_, window: &mut Window, cx: &mut App| {
+                                        tab_for_export.update(cx, |tab, cx| {
+                                            tab.export_response_body(window, cx)
+                                        });
+                                    }),
+                            ),
+                        ),
+                )
+                .when_some(export_notice, |element, notice| {
+                    element.child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_xs()
+                            .text_color(muted_fg)
+                            .child(notice),
+                    )
+                })
                 .child(
                     // Metrics strip: Status pill, latency, payload size, Copy button
                     h_flex()
@@ -177,7 +212,7 @@ pub fn render_response_pane<V: 'static>(
                         .border_color(border_color)
                         .child(
                             h_flex()
-                                .gap_3()
+                                .gap_2()
                                 .items_center()
                                 .child(
                                     div()
@@ -190,26 +225,13 @@ pub fn render_response_pane<V: 'static>(
                                         .text_color(badge_color)
                                         .child(status_label),
                                 )
+                                .child(h_flex().gap_1().text_xs().child(
+                                    div().font_medium().text_color(fg).child(duration_label),
+                                ))
                                 .child(
-                                    h_flex()
-                                        .gap_1()
-                                        .text_xs()
-                                        .child(div().text_color(muted_fg).child("Time:"))
-                                        .child(
-                                            div()
-                                                .font_medium()
-                                                .text_color(fg)
-                                                .child(duration_label),
-                                        ),
-                                )
-                                .child(
-                                    h_flex()
-                                        .gap_1()
-                                        .text_xs()
-                                        .child(div().text_color(muted_fg).child("Size:"))
-                                        .child(
-                                            div().font_medium().text_color(fg).child(size_label),
-                                        ),
+                                    h_flex().gap_1().text_xs().child(
+                                        div().font_medium().text_color(fg).child(size_label),
+                                    ),
                                 ),
                         )
                         .child(
@@ -221,7 +243,11 @@ pub fn render_response_pane<V: 'static>(
                                 } else {
                                     IconName::Copy
                                 })
-                                .label(if copied_notice { "Copied" } else { "Copy" })
+                                .tooltip(if copied_notice {
+                                    "Copied"
+                                } else {
+                                    "Copy response body"
+                                })
                                 .on_click(move |_, _: &mut Window, cx: &mut App| {
                                     tab_for_copy.update(cx, |tab, cx| tab.copy_response_body(cx));
                                 }),
@@ -296,7 +322,7 @@ pub fn render_response_pane<V: 'static>(
                                         .text_xs()
                                         .font_medium()
                                         .text_color(muted_fg)
-                                        .child(div().w(px(220.)).flex_shrink_0().child("Header"))
+                                        .child(div().w(px(136.)).flex_shrink_0().child("Header"))
                                         .child(div().flex_1().child("Value"))
                                         .child(div().w(px(28.))),
                                 )

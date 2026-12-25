@@ -1,26 +1,64 @@
-use gpui_kit::{Hsla, hsla};
+use gpui_kit::component::Theme;
+use gpui_kit::{Hsla, Rgba};
 use pulse_core::HttpMethod;
 
-/// Distinct semantic accent color for each HTTP method badge.
-pub fn method_color(method: HttpMethod) -> Hsla {
-    match method {
-        HttpMethod::Get => hsla(142.0 / 360.0, 0.71, 0.45, 1.0), // Emerald
-        HttpMethod::Post => hsla(38.0 / 360.0, 0.92, 0.50, 1.0), // Amber
-        HttpMethod::Put => hsla(217.0 / 360.0, 0.91, 0.60, 1.0), // Blue
-        HttpMethod::Patch => hsla(271.0 / 360.0, 0.81, 0.60, 1.0), // Purple
-        HttpMethod::Delete => hsla(0.0, 0.84, 0.60, 1.0),        // Red
-        HttpMethod::Head => hsla(189.0 / 360.0, 0.85, 0.45, 1.0), // Cyan
-        HttpMethod::Options => hsla(215.0 / 360.0, 0.20, 0.55, 1.0), // Slate
-    }
+/// Method colors follow the theme's base semantic palette.
+pub fn method_color(method: HttpMethod, theme: &Theme) -> Hsla {
+    let color = match method {
+        HttpMethod::Get => theme.green,
+        HttpMethod::Post => theme.yellow,
+        HttpMethod::Put => theme.blue,
+        HttpMethod::Patch => theme.magenta,
+        HttpMethod::Delete => theme.red,
+        HttpMethod::Head => theme.cyan,
+        HttpMethod::Options => theme.muted_foreground,
+    };
+    readable(color, theme)
 }
 
-/// Semantic status badge color based on HTTP status code class.
-pub fn status_color(status: u16) -> Hsla {
-    match status {
-        200..=299 => hsla(142.0 / 360.0, 0.71, 0.45, 1.0), // Green
-        300..=399 => hsla(217.0 / 360.0, 0.91, 0.60, 1.0), // Blue
-        400..=499 => hsla(38.0 / 360.0, 0.92, 0.50, 1.0),  // Amber
-        500..=599 => hsla(0.0, 0.84, 0.60, 1.0),           // Red
-        _ => hsla(215.0 / 360.0, 0.20, 0.55, 1.0),         // Neutral
+/// Status colors use the same palette as the request methods.
+pub fn status_color(status: u16, theme: &Theme) -> Hsla {
+    let color = match status {
+        200..=299 => theme.green,
+        300..=399 => theme.blue,
+        400..=499 => theme.yellow,
+        500..=599 => theme.red,
+        _ => theme.muted_foreground,
+    };
+    readable(color, theme)
+}
+
+fn readable(mut color: Hsla, theme: &Theme) -> Hsla {
+    let background = luminance(theme.background);
+    let sidebar = luminance(theme.sidebar);
+    let lighten = background < 0.18;
+    // Maintain readable text over both the pane and the navigation surfaces.
+    for _ in 0..34 {
+        let foreground = luminance(color);
+        if contrast(foreground, background) >= 4.5 && contrast(foreground, sidebar) >= 4.5 {
+            break;
+        }
+        color.l = if lighten {
+            (color.l + 0.025).min(1.0)
+        } else {
+            (color.l - 0.025).max(0.0)
+        };
     }
+    color
+}
+
+fn luminance(color: Hsla) -> f32 {
+    let color = Rgba::from(color);
+    let linear = |channel: f32| {
+        if channel <= 0.04045 {
+            channel / 12.92
+        } else {
+            ((channel + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+fn contrast(a: f32, b: f32) -> f32 {
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }

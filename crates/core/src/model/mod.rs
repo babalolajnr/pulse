@@ -221,7 +221,7 @@ impl HttpRequestSpec {
 }
 
 /// Decoded HTTP response body, distinguishing UTF-8 text from binary payloads.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResponseBodyData {
     Text {
         raw: String,
@@ -232,10 +232,19 @@ pub enum ResponseBodyData {
         byte_len: usize,
         content_type: String,
         preview_hex: String,
+        #[serde(default)]
+        bytes: Vec<u8>,
     },
 }
 
 impl ResponseBodyData {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        match self {
+            Self::Text { raw, .. } => raw.as_bytes().to_vec(),
+            Self::Binary { bytes, .. } => bytes.clone(),
+        }
+    }
+
     pub fn as_text(&self, pretty_mode: bool) -> String {
         match self {
             ResponseBodyData::Text { raw, pretty, .. } => {
@@ -249,6 +258,7 @@ impl ResponseBodyData {
                 byte_len,
                 content_type,
                 preview_hex,
+                ..
             } => format!(
                 "Binary response ({byte_len} bytes, {content_type})\n\nHex preview (first 256 bytes):\n{preview_hex}"
             ),
@@ -268,13 +278,16 @@ impl ResponseBodyData {
 }
 
 /// Complete HTTP response captured from an executed request.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HttpResponseData {
     pub status: u16,
     pub status_text: String,
     pub version: String,
     pub final_url: String,
     pub headers: Vec<(String, String)>,
+    /// Original header values, including those which cannot be represented as UTF-8.
+    #[serde(default)]
+    pub raw_headers: Vec<(String, Vec<u8>)>,
     pub body: ResponseBodyData,
     pub size_bytes: usize,
     pub elapsed_ms: u128,

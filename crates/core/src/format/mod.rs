@@ -189,6 +189,7 @@ pub fn decode_response_body(bytes: &[u8], content_type: Option<&str>) -> Respons
             .unwrap_or("application/octet-stream")
             .to_string(),
         preview_hex: hex_lines.join("\n"),
+        bytes: bytes.to_vec(),
     }
 }
 

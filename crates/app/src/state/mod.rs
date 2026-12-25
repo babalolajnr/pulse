@@ -1,4 +1,5 @@
 pub mod request_tab;
+pub mod storage;
 
 use gpui_kit::Global;
 use pulse_core::HttpEngine;

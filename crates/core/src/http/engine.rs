@@ -12,7 +12,7 @@ use crate::format::{apply_query_params, decode_response_body, normalize_url};
 use crate::model::{HttpRequestSpec, HttpResponseData, RequestBody};
 
 /// Structured HTTP execution errors with clear diagnostics for the UI.
-#[derive(Debug, Error, Clone)]
+#[derive(Debug, Error, Clone, serde::Serialize, serde::Deserialize)]
 pub enum HttpError {
     #[error("Empty URL — enter a request URL before sending.")]
     EmptyUrl,
@@ -200,9 +200,22 @@ async fn execute_once(
         .map(|(k, v)| {
             (
                 k.as_str().to_string(),
-                v.to_str().unwrap_or("<non-utf8>").to_string(),
+                v.to_str().map(str::to_owned).unwrap_or_else(|_| {
+                    let hex = v
+                        .as_bytes()
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    format!("[hex] {hex}")
+                }),
             )
         })
+        .collect();
+    let raw_headers = response
+        .headers()
+        .iter()
+        .map(|(key, value)| (key.as_str().to_owned(), value.as_bytes().to_vec()))
         .collect();
 
     let content_type = response
@@ -225,6 +238,7 @@ async fn execute_once(
         version,
         final_url,
         headers: response_headers,
+        raw_headers,
         body,
         size_bytes,
         elapsed_ms,

@@ -2,7 +2,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Editor, Input};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, Context, Entity, IntoElement, ParentElement as _, Styled as _, Window, div, px,
@@ -46,7 +48,6 @@ pub fn render_request_pane<V: 'static>(
     let border_color = cx.theme().border;
     let secondary_bg = cx.theme().secondary;
     let muted_fg = cx.theme().muted_foreground;
-    let accent_color = cx.theme().primary;
     let danger_color = cx.theme().danger;
 
     let tab_for_send = tab_entity.clone();
@@ -75,19 +76,29 @@ pub fn render_request_pane<V: 'static>(
         .overflow_hidden()
         .bg(cx.theme().background)
         .child(
+            h_flex()
+                .w_full()
+                .px_3()
+                .py_3()
+                .items_center()
+                .justify_between()
+                .child(div().text_sm().font_semibold().child("Request")),
+        )
+        .child(
             // Request bar: Method dropdown + URL input + Send/Cancel button
             h_flex()
                 .w_full()
-                .p_3()
+                .px_3()
+                .pb_3()
                 .gap_2()
                 .items_center()
                 .border_b_1()
                 .border_color(border_color)
                 .child(
-                    div().w(px(116.)).flex_shrink_0().child(
-                        Select::new(&method_select)
-                            .accessibility_label("HTTP Method"),
-                    ),
+                    div()
+                        .w(px(90.))
+                        .flex_shrink_0()
+                        .child(Select::new(&method_select).accessibility_label("HTTP Method")),
                 )
                 .child(
                     div()
@@ -140,105 +151,117 @@ pub fn render_request_pane<V: 'static>(
         )
         .child(
             // Sub-tab content
-            div().flex_1().min_h_0().overflow_hidden().child(match active_tab {
-                0 => render_kv_editor("params-kv", KvTableKind::Params, tab_entity.clone(), cx)
-                    .into_any_element(),
-                1 => render_kv_editor("headers-kv", KvTableKind::Headers, tab_entity.clone(), cx)
-                    .into_any_element(),
-                _ => v_flex()
-                    .size_full()
-                    .overflow_hidden()
-                    .child(
-                        // Body mode selector + Format JSON toolbar
-                        h_flex()
-                            .w_full()
-                            .px_3()
-                            .py_2()
-                            .gap_2()
-                            .items_center()
-                            .justify_between()
-                            .bg(secondary_bg.opacity(0.5))
-                            .border_b_1()
-                            .border_color(border_color)
-                            .child(
-                                TabBar::new("body-mode-tabs")
-                                    .segmented()
-                                    .xsmall()
-                                    .selected_index(body_mode.index())
-                                    .on_click(move |idx, window, cx| {
-                                        let mode = BodyMode::from_index(*idx);
-                                        tab_for_body_mode.update(cx, |tab, cx| {
-                                            tab.set_body_mode(mode, window, cx);
-                                        });
-                                    })
-                                    .children(
-                                        BodyMode::ALL
-                                            .iter()
-                                            .map(|m| Tab::new().label(m.label())),
-                                    ),
-                            )
-                            .child(if body_mode == BodyMode::Json {
-                                Button::new("format-json-btn")
-                                    .ghost()
-                                    .xsmall()
-                                    .label("Format JSON")
-                                    .on_click(move |_, window, cx| {
-                                        tab_for_format.update(cx, |tab, cx| {
-                                            tab.format_body(window, cx);
-                                        });
-                                    })
-                                    .into_any_element()
-                            } else {
-                                div().into_any_element()
-                            }),
-                    )
-                    .when_some(format_error, |this, err| {
-                        this.child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_hidden()
+                .child(match active_tab {
+                    0 => render_kv_editor("params-kv", KvTableKind::Params, tab_entity.clone(), cx)
+                        .into_any_element(),
+                    1 => {
+                        render_kv_editor("headers-kv", KvTableKind::Headers, tab_entity.clone(), cx)
+                            .into_any_element()
+                    }
+                    _ => v_flex()
+                        .size_full()
+                        .overflow_hidden()
+                        .child(
+                            // Body mode selector + Format JSON toolbar
                             h_flex()
                                 .w_full()
                                 .px_3()
-                                .py_1p5()
+                                .py_2()
                                 .gap_2()
                                 .items_center()
-                                .bg(danger_color.opacity(0.12))
+                                .justify_between()
+                                .bg(secondary_bg.opacity(0.5))
                                 .border_b_1()
-                                .border_color(danger_color.opacity(0.4))
-                                .text_xs()
-                                .text_color(danger_color)
-                                .child(err),
-                        )
-                    })
-                    .child(div().flex_1().min_h_0().overflow_hidden().child(
-                        match body_mode {
-                            BodyMode::None => v_flex()
-                                .size_full()
-                                .items_center()
-                                .justify_center()
-                                .gap_2()
-                                .text_sm()
-                                .text_color(muted_fg)
-                                .child("This request does not have a body.")
+                                .border_color(border_color)
                                 .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(accent_color)
-                                        .child("Choose JSON, XML, HTML, Text, or Form above to send a payload."),
+                                    TabBar::new("body-mode-tabs")
+                                        .segmented()
+                                        .xsmall()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .selected_index(body_mode.index())
+                                        .on_click(move |idx, window, cx| {
+                                            let mode = BodyMode::from_index(*idx);
+                                            tab_for_body_mode.update(cx, |tab, cx| {
+                                                tab.set_body_mode(mode, window, cx);
+                                            });
+                                        })
+                                        .children(
+                                            BodyMode::ALL
+                                                .iter()
+                                                .map(|m| Tab::new().label(m.label())),
+                                        ),
                                 )
-                                .into_any_element(),
-                            BodyMode::FormUrlEncoded => render_kv_editor(
-                                "form-kv",
-                                KvTableKind::FormFields,
-                                tab_entity.clone(),
-                                cx,
+                                .child(if body_mode == BodyMode::Json {
+                                    Button::new("format-json-btn")
+                                        .ghost()
+                                        .xsmall()
+                                        .label("Format JSON")
+                                        .on_click(move |_, window, cx| {
+                                            tab_for_format.update(cx, |tab, cx| {
+                                                tab.format_body(window, cx);
+                                            });
+                                        })
+                                        .into_any_element()
+                                } else {
+                                    div().into_any_element()
+                                }),
+                        )
+                        .when_some(format_error, |this, err| {
+                            this.child(
+                                h_flex()
+                                    .w_full()
+                                    .px_3()
+                                    .py_1p5()
+                                    .gap_2()
+                                    .items_center()
+                                    .bg(danger_color.opacity(0.12))
+                                    .border_b_1()
+                                    .border_color(danger_color.opacity(0.4))
+                                    .text_xs()
+                                    .text_color(danger_color)
+                                    .child(err),
                             )
-                            .into_any_element(),
-                            _ => Editor::new(&body_editor)
-                                .bordered(false)
-                                .size_full()
-                                .into_any_element(),
-                        },
-                    ))
-                    .into_any_element(),
-            }),
+                        })
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_h_0()
+                                .overflow_hidden()
+                                .child(match body_mode {
+                                    BodyMode::None => v_flex()
+                                        .size_full()
+                                        .items_center()
+                                        .justify_center()
+                                        .gap_2()
+                                        .text_sm()
+                                        .text_color(muted_fg)
+                                        .child("This request does not have a body.")
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(muted_fg)
+                                                .child("Select a body type to add a payload."),
+                                        )
+                                        .into_any_element(),
+                                    BodyMode::FormUrlEncoded => render_kv_editor(
+                                        "form-kv",
+                                        KvTableKind::FormFields,
+                                        tab_entity.clone(),
+                                        cx,
+                                    )
+                                    .into_any_element(),
+                                    _ => Editor::new(&body_editor)
+                                        .bordered(false)
+                                        .size_full()
+                                        .into_any_element(),
+                                }),
+                        )
+                        .into_any_element(),
+                }),
         )
 }

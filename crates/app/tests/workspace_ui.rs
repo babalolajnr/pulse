@@ -120,7 +120,13 @@ fn test_url_params_bidirectional_sync_and_json_format(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn test_end_to_end_http_send_updates_response_view(cx: &mut TestAppContext) {
+    use pulse_app::state::storage::{Outcome, StorageGlobal, Store};
+    use pulse_core::HttpError;
     let engine = init_test_app(cx);
+    let directory =
+        std::env::temp_dir().join(format!("pulse-http-history-{}", uuid::Uuid::new_v4()));
+    let store = Store::open(directory.clone(), engine.runtime_handle()).unwrap();
+    cx.update(|cx| cx.set_global(StorageGlobal(store.clone())));
     let rt = engine.runtime_handle();
 
     let (base_url, server_task) = rt.block_on(async {
@@ -198,4 +204,201 @@ async fn test_end_to_end_http_send_updates_response_view(cx: &mut TestAppContext
         });
         window.draw(cx).clear(cx);
     });
+    let history = store.history("/ping", 0).unwrap();
+    assert_eq!(history.len(), 1);
+    let recorded = store.history_entry(history[0].id).unwrap().unwrap();
+    assert_eq!(recorded.request.method, HttpMethod::Post);
+    assert!(
+        matches!(recorded.outcome, Outcome::Completed(response) if response.status == 200 && response.body.as_text(false).contains("pulse"))
+    );
+    // The UI cancellation path records the independent second execution, even if its
+    // background result arrives after a newer request or a closed tab.
+    cx.update(|window, cx| {
+        tab.update(cx, |tab, cx| {
+            tab.send(window, cx);
+            tab.cancel(cx);
+        })
+    });
+    cx.run_until_parked();
+    let history = store.history("/ping", 0).unwrap();
+    assert_eq!(history.len(), 2);
+    assert!(history.iter().any(|entry| matches!(
+        store.history_entry(entry.id).unwrap().unwrap().outcome,
+        Outcome::Failed(HttpError::Cancelled)
+    )));
+    #[cfg(unix)]
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[gpui_kit::test]
+fn test_saved_draft_and_response_restore_with_theme(cx: &mut TestAppContext) {
+    use gpui_kit::component::Theme;
+    use pulse_app::state::storage::{
+        Outcome, Preferences, RequestDraft, SessionSnapshot, StorageGlobal, Store, TabSnapshot,
+    };
+    use pulse_app::ui::themes::ThemeCatalog;
+    use pulse_core::{
+        HttpRequestSpec, HttpResponseData, RawBodyKind, RequestBody, ResponseBodyData,
+    };
+    use uuid::Uuid;
+
+    let engine = init_test_app(cx);
+    let directory = std::env::temp_dir().join(format!("pulse-ui-test-{}", Uuid::new_v4()));
+    let store = Store::open(directory.clone(), engine.runtime_handle()).unwrap();
+    store
+        .save_preferences(&Preferences {
+            theme: "pulse-dark".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut spec = HttpRequestSpec::new("Unfinished request");
+    spec.url = "https://example.test/draft?active=true".into();
+    spec.method = HttpMethod::Post;
+    spec.body = RequestBody::Raw {
+        kind: RawBodyKind::Json,
+        content: "{\"restored\":true}".into(),
+    };
+    let draft = RequestDraft::from_spec(spec.clone());
+    let response_id = Uuid::new_v4();
+    store.begin_execution(response_id, &spec).unwrap();
+    store
+        .finish_execution(
+            response_id,
+            &Outcome::Completed(HttpResponseData {
+                status: 201,
+                status_text: "Created".into(),
+                version: "HTTP/1.1".into(),
+                final_url: spec.url.clone(),
+                headers: vec![],
+                raw_headers: vec![],
+                body: ResponseBodyData::Text {
+                    raw: "ok".into(),
+                    pretty: None,
+                    language: "plaintext".into(),
+                },
+                size_bytes: 2,
+                elapsed_ms: 13,
+            }),
+        )
+        .unwrap();
+    store
+        .save_session(&SessionSnapshot {
+            version: 1,
+            active_tab: 0,
+            vertical_split: true,
+            sidebar_open: true,
+            navigation: "open".into(),
+            selected_item: None,
+            selected_item_is_folder: false,
+            collapsed_folders: vec![],
+            horizontal_sizes: vec![],
+            vertical_sizes: vec![],
+            tabs: vec![TabSnapshot {
+                id: spec.id,
+                source: None,
+                draft,
+                last_execution: Some(response_id),
+                active_request_tab: 2,
+                active_response_tab: 0,
+                pretty_response: true,
+            }],
+        })
+        .unwrap();
+    cx.update(|cx| cx.set_global(StorageGlobal(store.clone())));
+    let (workspace, visual) = open_workspace(cx);
+    visual.update(|window, cx| {
+        assert_eq!(Theme::global(cx).theme_name().as_ref(), "Pulse Dark");
+        assert_eq!(workspace.read(cx).split_orientation, SplitOrientation::Vertical);
+        let tab = workspace.read(cx).active_tab();
+        assert!(matches!(tab.read(cx).execution, ExecutionState::Completed(_)));
+        assert_eq!(tab.read(cx).body_editor.read(cx).value(), "{\"restored\":true}");
+        assert_eq!(tab.read(cx).response_editor.read(cx).value(), "ok");
+        tab.update(cx, |tab, cx| tab.set_url("https://example.test/changed", window, cx));
+        // Theme files must validate before they can change the workspace.
+        let mut catalog = ThemeCatalog::new(cx, Some(&directory));
+        let invalid = directory.join("invalid.json");
+        std::fs::write(&invalid, r#"{"themes":[{"name":"Broken","mode":"dark","colors":{"background":"not-a-color"}}]}"#).unwrap();
+        assert!(catalog.import(&invalid, &directory).is_err());
+        let valid = directory.join("valid.json");
+        std::fs::write(&valid, r##"{"name":"Fixture","themes":[{"name":"Test Violet","mode":"dark","colors":{"background":"#20152d","foreground":"#f5e9ff","primary.background":"#c2a4fa","primary.foreground":"#21152e"}}]}"##).unwrap();
+        let id = catalog.import(&valid, &directory).unwrap();
+        catalog.apply(&id, window, cx);
+        assert_eq!(Theme::global(cx).theme_name().as_ref(), "Test Violet");
+        let reloaded = ThemeCatalog::new(cx, Some(&directory));
+        assert!(reloaded.contains(&id));
+        catalog.remove(&id).unwrap();
+        catalog.apply(&id, window, cx);
+        assert_ne!(Theme::global(cx).theme_name().as_ref(), "Test Violet");
+        assert_eq!(tab.read(cx).url_input.read(cx).value(), "https://example.test/changed");
+        window.draw(cx).clear(cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        store.session().unwrap().unwrap().tabs[0].draft.spec.url,
+        "https://example.test/changed"
+    );
+    visual.update(|window, cx| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.render_frame(cx);
+        window.click("toggle-theme", cx);
+        window.click("theme-dawn", cx);
+        assert_eq!(Theme::global(cx).theme_name().as_ref(), "Dawn");
+        window.click("apply-theme", cx);
+    });
+    visual.run_until_parked();
+    let preferences = store.preferences().unwrap();
+    assert_eq!(preferences.theme, "dawn");
+    visual.update(|window, cx| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.render_frame(cx);
+        window.click("save-request", cx);
+        window.click("submit-form", cx);
+    });
+    visual.run_until_parked();
+    let saved = store.collections(&preferences).unwrap();
+    assert_eq!(saved.requests.len(), 1);
+    assert_eq!(
+        saved.requests[0].draft.spec.url,
+        "https://example.test/changed"
+    );
+    let saved_id = saved.requests[0].id;
+    visual.update(|window, cx| {
+        let tab = workspace.read(cx).active_tab();
+        assert_eq!(tab.read(cx).source, Some(saved_id));
+        tab.update(cx, |tab, cx| {
+            tab.set_url("https://example.test/later", window, cx)
+        });
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        store
+            .collections(&preferences)
+            .unwrap()
+            .request(saved_id)
+            .unwrap()
+            .draft
+            .spec
+            .url,
+        "https://example.test/changed"
+    );
+    visual.update(|window, cx| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.render_frame(cx);
+        window.click("save-request", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        store
+            .collections(&preferences)
+            .unwrap()
+            .request(saved_id)
+            .unwrap()
+            .draft
+            .spec
+            .url,
+        "https://example.test/later"
+    );
+    // The test app still owns a database handle; Unix permits removing open files.
+    #[cfg(unix)]
+    std::fs::remove_dir_all(&directory).unwrap();
 }

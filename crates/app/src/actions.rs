@@ -11,6 +11,8 @@ actions!(
         FormatRequestBody,
         ToggleTheme,
         ToggleSplitOrientation,
+        SaveRequest,
+        SaveRequestAs,
     ]
 );
 
@@ -22,6 +24,8 @@ pub fn register_keybindings(cx: &mut App) {
         KeyBinding::new("escape", CancelRequest, Some("Workspace")),
         KeyBinding::new("cmd-t", NewRequestTab, None),
         KeyBinding::new("cmd-w", CloseRequestTab, None),
+        KeyBinding::new("cmd-s", SaveRequest, None),
+        KeyBinding::new("cmd-shift-s", SaveRequestAs, None),
         KeyBinding::new("cmd-l", FocusUrlBar, None),
         KeyBinding::new("cmd-shift-f", FormatRequestBody, None),
     ]);
@@ -32,6 +36,8 @@ pub fn register_keybindings(cx: &mut App) {
         KeyBinding::new("escape", CancelRequest, Some("Workspace")),
         KeyBinding::new("ctrl-t", NewRequestTab, None),
         KeyBinding::new("ctrl-w", CloseRequestTab, None),
+        KeyBinding::new("ctrl-s", SaveRequest, None),
+        KeyBinding::new("ctrl-shift-s", SaveRequestAs, None),
         KeyBinding::new("ctrl-l", FocusUrlBar, None),
         KeyBinding::new("ctrl-shift-f", FormatRequestBody, None),
     ]);
